@@ -2,6 +2,7 @@
   {
     "number": 1,
     "authorId": "ada-mockwell",
+    "difficulty": "easy",
     "tweets": [
       {
         "text": "Sample tweet: slept under my desk again. Worth it.",
@@ -33,6 +34,7 @@
   {
     "number": 2,
     "authorId": "dj-lorem",
+    "difficulty": "medium",
     "tweets": [
       {
         "text": "Sample tweet: airport wifi is my real home.",
@@ -64,6 +66,7 @@
   {
     "number": 3,
     "authorId": "senator-sample",
+    "difficulty": "hard",
     "tweets": [
       {
         "text": "Sample tweet: great turnout at the county fair today.",
@@ -95,6 +98,7 @@
   {
     "number": 100001,
     "authorId": "rex-fixture",
+    "difficulty": "easy",
     "tweets": [
       {
         "text": "Sample tweet: leg day. again.",
@@ -126,6 +130,7 @@
   {
     "number": 100002,
     "authorId": "nina-null",
+    "difficulty": "hard",
     "tweets": [
       {
         "text": "Sample tweet: soundcheck at 4.",
@@ -151,6 +156,70 @@
         "text": "Sample tweet: thank you for ten years of listening.",
         "date": "2021-12-01",
         "url": "https://example.com/status/1000025"
+      }
+    ]
+  },
+  {
+    "number": 300001,
+    "authorId": "buzz-benchmark",
+    "difficulty": "easy",
+    "tweets": [
+      {
+        "text": "Free throws at midnight again. Gym is mine.",
+        "date": "2015-01-11",
+        "url": "https://x.com/example/status/911000000000000000"
+      },
+      {
+        "text": "Ankles survived another season.",
+        "date": "2015-02-11",
+        "url": "https://x.com/example/status/912000000000000000"
+      },
+      {
+        "text": "Signing autographs until my hand gave out.",
+        "date": "2015-03-11",
+        "url": "https://x.com/example/status/913000000000000000"
+      },
+      {
+        "text": "Thank you for the trophy, city.",
+        "date": "2015-04-11",
+        "url": "https://x.com/example/status/914000000000000000"
+      },
+      {
+        "text": "Buzzer beater. Again.",
+        "date": "2015-05-11",
+        "url": "https://x.com/example/status/915000000000000000"
+      }
+    ]
+  },
+  {
+    "number": 300002,
+    "authorId": "cash-cache",
+    "difficulty": "medium",
+    "tweets": [
+      {
+        "text": "Rebounds are just patience with a jump.",
+        "date": "2015-01-12",
+        "url": "https://x.com/example/status/921000000000000000"
+      },
+      {
+        "text": "Coach says rest. I say film.",
+        "date": "2015-02-12",
+        "url": "https://x.com/example/status/922000000000000000"
+      },
+      {
+        "text": "New shoes, same jumper.",
+        "date": "2015-03-12",
+        "url": "https://x.com/example/status/923000000000000000"
+      },
+      {
+        "text": "Thirty points and a nap.",
+        "date": "2015-04-12",
+        "url": "https://x.com/example/status/924000000000000000"
+      },
+      {
+        "text": "Back-to-back champions, baby.",
+        "date": "2015-05-12",
+        "url": "https://x.com/example/status/925000000000000000"
       }
     ]
   }

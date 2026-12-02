@@ -40,12 +40,28 @@ The name, every alias and every word of the name longer than 3 letters count as 
 
 An array of `Puzzle`, numbered contiguously from 1 (position 0 is puzzle 1, and so on):
 
-Unlimited-mode puzzles go after the daily ones in the same file, numbered contiguously from 100001
-(`PRACTICE_BASE + 1` in `lib/constants.ts`). They are never a daily puzzle and never count for
-streaks or leaderboards. Their authors must not also be a daily answer.
+The number says which daily a puzzle belongs to (see `lib/topics.ts`). Keep the file sorted by
+number; each block is numbered contiguously from its start:
+
+| Numbers | What |
+|---|---|
+| 1, 2, 3 ... | The main daily. No. 1 runs on `NEXT_PUBLIC_LAUNCH_DATE`. |
+| 100001, 100002 ... | Unlimited-only. Never a daily, never counts for streaks or leaderboards. |
+| 200001 ... | Tech & AI daily, day 1, 2 ... |
+| 300001 ... | Basketball daily |
+| 400001 ... | League of Legends daily |
+| 500001 ... | Rappers daily |
+
+Category dailies all start on `NEXT_PUBLIC_TOPICS_LAUNCH_DATE`. To add a category, give it the next
+unused slot in `TOPICS` in `lib/topics.ts` and number its puzzles from that slot's block. A person can
+appear once in each daily (say in the main one and in a category), never twice in the same one.
+
+`difficulty` is how well known the author is: `easy` (a household name), `medium` (anyone who
+follows the field knows them) or `hard` (known mainly to fans). It is shown on each puzzle and used by
+unlimited mode's filter. Optional, but the validator warns when a category puzzle has none.
 
 ```json
-{"number": 1, "authorId": "ada-mockwell", "tweets": [
+{"number": 1, "authorId": "ada-mockwell", "difficulty": "easy", "tweets": [
   {"text": "Slept under my desk again. Worth it.", "date": "2012-03-04", "url": "https://x.com/adamockwell/status/123"},
   ...exactly 5 tweets...
 ]}
@@ -56,7 +72,7 @@ streaks or leaderboards. Their authors must not also be a daily answer.
   wrapped in `[[ ]]`. Max 280 characters, markers not counted.
 - `date`: `YYYY-MM-DD`, as X reports it (the date in the oEmbed response, UTC).
 - `url`: `https://x.com/<handle>/status/<id>` (or the `twitter.com` form), nothing after the id.
-- Each author appears in at most one puzzle, each tweet at most once.
+- Each author appears at most once per daily, each tweet at most once overall.
 - Avoid the same category on consecutive days (the validator warns).
 
 See `fixtures/puzzles.json` for a complete example with fake data.

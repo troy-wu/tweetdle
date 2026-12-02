@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { dateForPuzzleNumber, maxValidPuzzleNumber, msUntilNextPuzzle, pickUnlimited, puzzleNumberForDate } from "./puzzleNumber";
+import { dailyStatus, dateForPuzzleNumber, maxValidPuzzleNumber, msUntilNextPuzzle, pickUnlimited, puzzleNumberForDate } from "./puzzleNumber";
+import type { DailyStatus } from "./puzzleNumber";
+
+/** Main daily only: day 3 is today. */
+const mainOn3 = (n: number): DailyStatus => (n > 100000 ? "free" : n < 3 ? "past" : n === 3 ? "today" : "upcoming");
 
 const LAUNCH = "2026-11-15";
 const HOUR = 3_600_000;
@@ -101,21 +105,46 @@ describe("pickUnlimited", () => {
   const pool = [1, 2, 3, 4, 5, 100001, 100002];
   it("never serves today's puzzle or one already played", () => {
     for (let i = 0; i < 50; i++) {
-      const n = pickUnlimited(pool, new Set([1, 100001]), 3);
+      const n = pickUnlimited(pool, new Set([1, 100001]), mainOn3);
       expect([2, 100002]).toContain(n);
     }
   });
   it("uses upcoming dailies only when nothing else is left, furthest first", () => {
-    expect(pickUnlimited(pool, new Set([1, 2, 100001, 100002]), 3)).toBe(5);
-    expect(pickUnlimited(pool, new Set([1, 2, 5, 100001, 100002]), 3)).toBe(4);
+    expect(pickUnlimited(pool, new Set([1, 2, 100001, 100002]), mainOn3)).toBe(5);
+    expect(pickUnlimited(pool, new Set([1, 2, 5, 100001, 100002]), mainOn3)).toBe(4);
   });
   it("returns null when the bank is used up", () => {
-    expect(pickUnlimited(pool, new Set([1, 2, 4, 5, 100001, 100002]), 3)).toBeNull();
+    expect(pickUnlimited(pool, new Set([1, 2, 4, 5, 100001, 100002]), mainOn3)).toBeNull();
   });
 });
 
 describe("dateForPuzzleNumber", () => {
   it("is the inverse of puzzleNumberForDate", () => {
     for (const n of [1, 2, 17, 400]) expect(puzzleNumberForDate(dateForPuzzleNumber(n))).toBe(n);
+  });
+});
+
+describe("dailyStatus", () => {
+  // LAUNCH_DATE is pinned to 2026-11-15 in tests; categories start 2026-12-01.
+  const on = (d: string) => new Date(`${d}T12:00:00`);
+  it("places main puzzles against the main launch", () => {
+    expect(dailyStatus(1, on("2026-11-16"))).toBe("past");
+    expect(dailyStatus(2, on("2026-11-16"))).toBe("today");
+    expect(dailyStatus(3, on("2026-11-16"))).toBe("upcoming");
+  });
+  it("places category puzzles against their own launch", () => {
+    expect(dailyStatus(300001, on("2026-11-30"))).toBe("upcoming");
+    expect(dailyStatus(300001, on("2026-12-01"))).toBe("today");
+    expect(dailyStatus(300001, on("2026-12-02"))).toBe("past");
+    expect(dailyStatus(200002, on("2026-12-02"))).toBe("today");
+  });
+  it("treats unlimited-only puzzles as free and unknown blocks as upcoming", () => {
+    expect(dailyStatus(100005, on("2026-12-02"))).toBe("free");
+    expect(dailyStatus(900001, on("2027-12-02"))).toBe("upcoming");
+  });
+  it("never serves today's category puzzle in unlimited", () => {
+    const status = (n: number) => dailyStatus(n, on("2026-12-01"));
+    expect(pickUnlimited([300001, 300002], new Set(), status)).toBe(300002);
+    expect(pickUnlimited([300001], new Set(), status)).toBeNull();
   });
 });

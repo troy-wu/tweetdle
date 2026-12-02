@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
+import type { Difficulty } from "@/lib/topics";
 import type { Author, Category } from "@/lib/types";
 import { loadLocalContent } from "./store";
 
@@ -27,6 +28,7 @@ export type Rating = z.infer<typeof RatingSchema> & { ratedAt: string };
 export interface ReviewListItem {
   number: number;
   category: Category;
+  difficulty: Difficulty | null;
   rating: Rating | null;
 }
 
@@ -59,6 +61,7 @@ export function reviewList(): ReviewListItem[] {
     .map((p) => ({
       number: p.number,
       category: byId.get(p.authorId)?.category ?? ("Internet" as Category),
+      difficulty: p.difficulty ?? null,
       rating: ratings[String(p.number)] ?? null,
     }))
     .sort((a, b) => a.number - b.number);

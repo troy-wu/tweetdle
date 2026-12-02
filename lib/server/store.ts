@@ -9,7 +9,7 @@ import path from "node:path";
 import fixtureAuthors from "@/content/fixtures/authors.json";
 import fixturePuzzles from "@/content/fixtures/puzzles.json";
 import { getAdminClient } from "@/lib/supabase/admin";
-import type { Author, DailyStats, HistoryEntry, LeaderboardKind, Puzzle } from "@/lib/types";
+import type { Author, DailyStats, HistoryEntry, LeaderboardKind, Puzzle, PuzzleIndexEntry } from "@/lib/types";
 import { bucketToOutcome, outcomeToBucket } from "./puzzle";
 import { createSupabaseStore } from "./supabaseStore";
 
@@ -42,8 +42,8 @@ export interface Store {
   readonly kind: "memory" | "supabase";
   getAuthors(): Promise<Author[]>;
   getPuzzle(n: number): Promise<Puzzle | null>;
-  /** Every puzzle number in the bank, ascending. */
-  getPuzzleNumbers(): Promise<number[]>;
+  /** Every puzzle in the bank (number and difficulty only), ascending by number. */
+  getPuzzleIndex(): Promise<PuzzleIndexEntry[]>;
   getStats(n: number): Promise<DailyStats>;
   /**
    * Atomically: count the play in the day's distribution once per device, and
@@ -118,8 +118,10 @@ export function createMemoryStore(content: MemoryContent = loadLocalContent()): 
     async getPuzzle(n) {
       return puzzles.get(n) ?? null;
     },
-    async getPuzzleNumbers() {
-      return [...puzzles.keys()].sort((a, b) => a - b);
+    async getPuzzleIndex() {
+      return [...puzzles.values()]
+        .sort((a, b) => a.number - b.number)
+        .map((p) => (p.difficulty ? { number: p.number, difficulty: p.difficulty } : { number: p.number }));
     },
     async getStats(n) {
       return copy(stats.get(n) ?? emptyStats(n));
@@ -182,7 +184,9 @@ const globalStore = globalThis as typeof globalThis & { __tweetdleStore?: Store 
 export function getStore(): Store {
   if (!globalStore.__tweetdleStore) {
     // Fixture mode (end-to-end tests) never touches the real database, even with keys in .env.local.
-    const admin = process.env.TWEETDLE_FIXTURES === "1" ? null : getAdminClient();
+    // TWEETDLE_STORE=memory previews content/private/ locally without touching the database.
+    const memoryOnly = process.env.TWEETDLE_FIXTURES === "1" || process.env.TWEETDLE_STORE === "memory";
+    const admin = memoryOnly ? null : getAdminClient();
     globalStore.__tweetdleStore = admin ? createSupabaseStore(admin) : createMemoryStore();
   }
   return globalStore.__tweetdleStore;

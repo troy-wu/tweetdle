@@ -40,3 +40,16 @@ describe("puzzle helpers", () => {
     );
   });
 });
+
+describe("isDailyOpen", () => {
+  it("opens category days against the category's own launch date", async () => {
+    const { isDailyOpen, hasPublicStats } = await import("./clock");
+    // Categories start 2026-12-01. At 12:00 UTC on Nov 30 it is already Dec 1 in UTC+14.
+    expect(isDailyOpen(300001, Date.parse("2026-11-29T12:00:00Z"))).toBe(false);
+    expect(isDailyOpen(300001, Date.parse("2026-11-30T12:00:00Z"))).toBe(true);
+    expect(isDailyOpen(300002, Date.parse("2026-11-30T12:00:00Z"))).toBe(false);
+    expect(isDailyOpen(900001, Date.parse("2030-01-01T00:00:00Z"))).toBe(false);
+    expect(isDailyOpen(100001, Date.parse("2030-01-01T00:00:00Z"))).toBe(false);
+    expect(hasPublicStats(100001, Date.parse("2030-01-01T00:00:00Z"))).toBe(true);
+  });
+});

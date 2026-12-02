@@ -85,9 +85,11 @@ async function main() {
     for (let i = 0; i < rows.length; i += 200) {
       const { error } = await db.from(table).upsert(rows.slice(i, i + 200), { onConflict });
       if (error) {
-        const hint = /relation|schema cache|does not exist/i.test(error.message)
-          ? " Did you run supabase/migrations/0001_init.sql?"
-          : "";
+        const hint = /difficulty/i.test(error.message)
+          ? " Run supabase/migrations/0002_categories_difficulty.sql in the SQL Editor first."
+          : /relation|schema cache|does not exist/i.test(error.message)
+            ? " Did you run supabase/migrations/0001_init.sql?"
+            : "";
         fail(`upsert into ${table}: ${error.message}.${hint}`);
       }
     }
@@ -111,6 +113,7 @@ async function main() {
     puzzles.map((p) => ({
       number: p.number,
       author_id: p.authorId,
+      difficulty: p.difficulty ?? null,
       tweets: p.tweets.map(({ text, date, url }) => ({ text, date, url })),
     })),
     "number",
@@ -118,8 +121,8 @@ async function main() {
 
   const sorted = [...numbers].sort((a, b) => a - b);
   console.log(`Seeded ${authors.length} authors and ${puzzles.length} puzzles (#${sorted[0]} to #${sorted[sorted.length - 1]}).`);
-  const gaps = sorted.filter((n, i) => i > 0 && n !== sorted[i - 1] + 1);
-  if (sorted[0] !== 1 || gaps.length) console.warn("Warning: puzzle numbers are not a continuous run starting at 1.");
+  const mainNumbers = sorted.filter((n) => n < 100_000);
+  if (mainNumbers[0] !== 1 || mainNumbers.some((n, i) => n !== i + 1)) console.warn("Warning: main daily numbers are not a continuous run starting at 1.");
 }
 
 main().catch((err) => fail((err as Error).message));

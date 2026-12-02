@@ -33,3 +33,14 @@ describe("shareText", () => {
     expect(shareText(win(1), 2, URL)).toContain("\n🔥 2\n");
   });
 });
+
+describe("shareText for a category daily", () => {
+  it("names the category and uses its own day number", async () => {
+    const { topicBySlug } = await import("../topics");
+    const basketball = topicBySlug("basketball")!;
+    const entry = { puzzleNumber: 300004, guessesUsed: 2, solved: true, score: 80 };
+    expect(shareText(entry, 0, "https://tweetdle.com/basketball", basketball)).toBe(
+      "Tweetdle Basketball #4 2/5\n🟥🟩\nhttps://tweetdle.com/basketball",
+    );
+  });
+});

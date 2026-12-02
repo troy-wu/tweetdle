@@ -23,7 +23,8 @@ describe("GET /api/puzzle/[n]", () => {
     const source = fixturePuzzles[0];
     const author = fixtureAuthors.find((a) => a.id === source.authorId)!;
 
-    expect(Object.keys(body).sort()).toEqual(["answerHash", "hints", "number", "salt", "tweets"]);
+    expect(Object.keys(body).sort()).toEqual(["answerHash", "difficulty", "hints", "number", "salt", "tweets"]);
+    expect(body.difficulty).toBe("easy");
     expect(body.number).toBe(1);
     expect(body.tweets).toHaveLength(5);
     for (const t of body.tweets) expect(Object.keys(t).sort()).toEqual(["date", "text"]);

@@ -36,6 +36,7 @@ export const PRACTICE_BASE = 100_000;
  */
 export const SKIP_PREFIX = "skip:";
 export const isSkip = (guess: string) => guess.startsWith(SKIP_PREFIX);
-export const isPracticeNumber = (n: number) => n > PRACTICE_BASE;
+/** Unlimited-only puzzles: 100,001-199,999. Category dailies start at 200,001 (see lib/topics.ts). */
+export const isPracticeNumber = (n: number) => n > PRACTICE_BASE && n < 2 * PRACTICE_BASE;
 
 export const STORAGE_KEY = "tweetdle:v1";

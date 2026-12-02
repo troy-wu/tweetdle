@@ -1,4 +1,5 @@
-import { LAUNCH_DATE, PRACTICE_BASE } from "../constants";
+import { LAUNCH_DATE } from "../constants";
+import { type Topic, dayOf, globalNumber, isPracticeNumber, topicOf } from "../topics";
 
 const DAY_MS = 86_400_000;
 /** UTC+14 (Line Islands) is the furthest-ahead timezone on Earth. */
@@ -28,23 +29,45 @@ export function dateForPuzzleNumber(n: number, launchDate: string = LAUNCH_DATE)
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + n - 1);
 }
 
+/** Today's day number in a topic's own daily (0 or less before it launches). */
+export const topicDay = (topic: Topic, date: Date = new Date()) => puzzleNumberForDate(date, topic.launchDate);
+
+/** Global number of a topic's puzzle for the local date of `date`. */
+export const topicTodayNumber = (topic: Topic, date: Date = new Date()) => globalNumber(topic, topicDay(topic, date));
+
+export type DailyStatus = "past" | "today" | "upcoming" | "free";
+
+/** Where a puzzle stands in its own daily on the local date of `date`. Unlimited-only puzzles are "free". */
+export function dailyStatus(n: number, date: Date = new Date()): DailyStatus {
+  if (isPracticeNumber(n)) return "free";
+  const topic = topicOf(n);
+  // An unknown block is treated as not run yet, so it is served last.
+  if (!topic) return "upcoming";
+  const today = topicDay(topic, date);
+  const day = dayOf(n);
+  return day < today ? "past" : day === today ? "today" : "upcoming";
+}
+
 /**
- * Unlimited mode: which puzzle to serve next from the whole bank, or null when
+ * Unlimited mode: which puzzle to serve next from `pool`, or null when
  * everything has been played. Puzzles that cannot spoil a daily come first
- * (unlimited-only ones and past dailies, at random); upcoming dailies are used
- * last, furthest away first.
+ * (unlimited-only ones and past days of any daily, at random); upcoming days
+ * are used last, furthest away first. Today's puzzle of any daily never is.
  */
 export function pickUnlimited(
   pool: readonly number[],
   played: ReadonlySet<number>,
-  today: number,
+  status: (n: number) => DailyStatus,
   random: () => number = Math.random,
 ): number | null {
-  const fresh = pool.filter((n) => n !== today && !played.has(n));
+  const fresh = pool.filter((n) => !played.has(n) && status(n) !== "today");
   if (fresh.length === 0) return null;
-  const safe = fresh.filter((n) => n > PRACTICE_BASE || n < today);
+  const safe = fresh.filter((n) => {
+    const s = status(n);
+    return s === "free" || s === "past";
+  });
   if (safe.length) return safe[Math.floor(random() * safe.length)];
-  return Math.max(...fresh);
+  return fresh.reduce((a, b) => (dayOf(b) > dayOf(a) ? b : a));
 }
 
 /** Highest puzzle number any player on Earth can legitimately be on right now. */

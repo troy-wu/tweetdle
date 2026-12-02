@@ -8,7 +8,7 @@ export default defineConfig({
     command: "npm run dev -- --port 3100",
     url: "http://localhost:3100",
     // The tests pin the clock around this launch day, whatever the real one is.
-    env: { TWEETDLE_FIXTURES: "1", NEXT_PUBLIC_LAUNCH_DATE: "2026-11-15" },
+    env: { TWEETDLE_FIXTURES: "1", NEXT_PUBLIC_LAUNCH_DATE: "2026-11-15", NEXT_PUBLIC_TOPICS_LAUNCH_DATE: "2026-11-15" },
     reuseExistingServer: false,
     timeout: 120_000,
   },

@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { CATEGORIES } from "../lib/types";
+import { DIFFICULTIES } from "../lib/topics";
 
 export const ROOT = path.resolve(__dirname, "..");
 export const AUTHORS_PATH = path.join(ROOT, "content", "authors.json");
@@ -38,6 +39,7 @@ export const TweetSchema = z.object({
 export const PuzzleSchema = z.object({
   number: z.number().int().positive(),
   authorId: z.string().min(1),
+  difficulty: z.enum(DIFFICULTIES).optional(),
   tweets: z.array(TweetSchema),
 }).strict();
 

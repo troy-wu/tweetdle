@@ -1,3 +1,5 @@
+import type { Difficulty } from "./topics";
+
 /**
  * Shared contract for Tweetdle. Every workstream builds against these types.
  * Change them only with care: engine, UI, API routes and content scripts all depend on them.
@@ -47,8 +49,16 @@ export interface Puzzle {
   /** 1-based day number. */
   number: number;
   authorId: string;
+  /** How well known the author is: easy = household name, hard = known mainly to fans. */
+  difficulty?: Difficulty;
   /** Exactly 5 tweets, ordered most obscure first, most iconic last. */
   tweets: Tweet[];
+}
+
+/** One row of GET /api/practice: what unlimited mode can draw from. No answers. */
+export interface PuzzleIndexEntry {
+  number: number;
+  difficulty?: Difficulty;
 }
 
 /** Tweet as sent to the browser: bracketed spans replaced by REDACTED_TOKEN, no url. */
@@ -60,6 +70,7 @@ export interface PublicTweet {
 /** What GET /api/puzzle/[n] returns. Safe to cache publicly. */
 export interface PublicPuzzle {
   number: number;
+  difficulty?: Difficulty;
   tweets: PublicTweet[];
   hints: {
     category: Category;
