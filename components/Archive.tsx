@@ -1,9 +1,12 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { getPuzzleIndex } from "@/lib/api";
 import { MAX_GUESSES } from "@/lib/constants";
 import { dateForPuzzleNumber, listGames } from "@/lib/game";
+import { DIFFICULTY_LABEL, type Difficulty, MAIN, type Topic, dayOf, globalNumber, topicHref } from "@/lib/topics";
 import type { GameState } from "@/lib/types";
-import { useMounted, useToday } from "./hooks";
+import { useMounted, useTopicToday } from "./hooks";
 
 const dayFormat = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
@@ -14,18 +17,27 @@ function status(game: GameState | undefined): { text: string; tone: string } {
   return { text: "In progress", tone: "text-muted" };
 }
 
-/** Every daily puzzle so far, newest first, with the player's own result. */
-export function Archive() {
-  const today = useToday();
+/** Every day of one daily so far, newest first, with the player's own result. */
+export function Archive({ topic = MAIN }: { topic?: Topic }) {
+  const todayNumber = useTopicToday(topic);
   const mounted = useMounted();
-  const ready = mounted && today !== null;
+  const ready = mounted && todayNumber !== null;
+  const today = todayNumber === null ? 0 : todayNumber - globalNumber(topic, 0);
   const games = new Map((ready ? listGames("daily") : []).map((g) => [g.puzzleNumber, g]));
-  const numbers = ready ? Array.from({ length: Math.max(0, today) }, (_, i) => today - i) : [];
+  const days = ready ? Array.from({ length: Math.max(0, today) }, (_, i) => today - i) : [];
+
+  // Difficulty labels are a nice extra: the list works without them.
+  const [difficulty, setDifficulty] = useState<Map<number, Difficulty>>(new Map());
+  useEffect(() => {
+    getPuzzleIndex()
+      .then((index) => setDifficulty(new Map(index.flatMap((p) => (p.difficulty ? [[p.number, p.difficulty] as const] : [])))))
+      .catch(() => {});
+  }, []);
 
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h1 className="font-display text-4xl font-bold">Archive</h1>
+        <h1 className="font-display text-4xl font-bold">{topic.slot !== 0 ? `${topic.name} archive` : "Archive"}</h1>
         <p className="mt-1 text-sm text-muted">Catch up on any day you missed. Only the day itself counts for your streak.</p>
       </div>
       {!ready ? (
@@ -34,21 +46,24 @@ export function Archive() {
             <div key={i} className="skeleton h-11" />
           ))}
         </div>
-      ) : numbers.length === 0 ? (
+      ) : days.length === 0 ? (
         <p className="text-muted">The first puzzle has not run yet.</p>
       ) : (
         <ol className="flex flex-col divide-y divide-line border-y border-ink">
-          {numbers.map((n) => {
+          {days.map((day) => {
+            const n = globalNumber(topic, day);
             const s = status(games.get(n));
+            const level = difficulty.get(n);
             return (
               <li key={n}>
                 <Link
-                  href={n === today ? "/play" : `/archive/${n}`}
+                  href={day === today ? topicHref(topic) : topicHref(topic, day)}
                   className="flex items-baseline gap-4 px-1 py-3 hover:bg-soft"
                 >
-                  <span className="w-14 shrink-0 font-display text-lg font-bold tabular-nums">No. {n}</span>
+                  <span className="w-14 shrink-0 font-display text-lg font-bold tabular-nums">No. {dayOf(n)}</span>
                   <span className="min-w-0 flex-1 text-sm text-muted">
-                    {n === today ? "Today" : dayFormat.format(dateForPuzzleNumber(n))}
+                    {day === today ? "Today" : dayFormat.format(dateForPuzzleNumber(day, topic.launchDate))}
+                    {level && ` \u00b7 ${DIFFICULTY_LABEL[level]}`}
                   </span>
                   <span className={`shrink-0 text-sm font-semibold ${s.tone}`}>{s.text}</span>
                 </Link>

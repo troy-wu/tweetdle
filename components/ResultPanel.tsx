@@ -4,6 +4,7 @@ import { MAX_GUESSES, SITE_URL } from "@/lib/constants";
 import { authEnabled, useUser } from "@/lib/auth";
 import { shareText, toHistoryEntry } from "@/lib/game";
 import { generousBeatPercent, withBaseline } from "@/lib/game/baselineStats";
+import { MAIN, type Topic, topicHref } from "@/lib/topics";
 import type { Author, DailyStats, GameState } from "@/lib/types";
 import { useModals } from "./AppShell";
 import { Countdown } from "./Countdown";
@@ -22,6 +23,7 @@ export function ResultPanel({
   onNext,
   review,
   archive,
+  topic = MAIN,
 }: {
   game: GameState;
   /** null while the server is being asked. */
@@ -32,10 +34,14 @@ export function ResultPanel({
   review?: { next: number | null };
   /** Archive mode: a past daily puzzle, played for fun. */
   archive?: boolean;
+  /** The daily played (or, in unlimited, the category it is narrowed to). */
+  topic?: Topic;
 }) {
   const { open } = useModals();
   const { user, loading } = useUser();
-  const stats = usePlayerStats();
+  const stats = usePlayerStats(topic);
+  const keepPlaying = topic.slot !== 0 ? `/unlimited?c=${topic.slug}` : "/unlimited";
+  const shareUrl = topic.slot !== 0 ? `${SITE_URL}/${topic.slug}` : SITE_URL;
   const entry = toHistoryEntry(game);
   const won = entry.solved;
   const bucket = won ? entry.guessesUsed - 1 : MAX_GUESSES;
@@ -92,14 +98,14 @@ export function ResultPanel({
             Next author
           </button>
           <p className="text-center text-sm">
-            <Link href="/play" className="link">
-              Back to today&apos;s puzzle
+            <Link href={topicHref(topic)} className="link">
+              Back to today&apos;s {topic.slot !== 0 ? `${topic.name} ` : ""}puzzle
             </Link>
           </p>
         </>
       ) : (
         <>
-          {!archive && <ShareButton text={shareText(entry, streak, SITE_URL)} />}
+          {!archive && <ShareButton text={shareText(entry, streak, shareUrl, topic)} />}
 
           <div>
             <h2 className="label mb-2">How everyone did</h2>
@@ -127,10 +133,10 @@ export function ResultPanel({
                 Sign in to save your streak
               </button>
             )}
-            <Link href="/archive" className="link">
+            <Link href={topicHref(topic, "archive")} className="link">
               Archive
             </Link>
-            <Link href="/unlimited" className="link">
+            <Link href={keepPlaying} className="link">
               Keep playing
             </Link>
           </p>

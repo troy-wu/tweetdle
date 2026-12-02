@@ -5,7 +5,7 @@ import { MAX_GUESSES } from "@/lib/constants";
 import {
   type ReviewPuzzle,
   getAuthors,
-  getPuzzleNumbers,
+  getPuzzleIndex,
   getPuzzle,
   getReviewPuzzle,
   getStats,
@@ -14,6 +14,7 @@ import {
 import {
   applyGuess,
   applySkip,
+  dailyStatus,
   dateForPuzzleNumber,
   deleteGames,
   findAnswerId,
@@ -24,12 +25,22 @@ import {
   listGames,
   newGame,
   pickUnlimited,
-  puzzleNumberForDate,
   recordResult,
   saveGame,
   toHistoryEntry,
+  topicDay,
   tweetsVisible,
 } from "@/lib/game";
+import {
+  DIFFICULTY_LABEL,
+  type Difficulty,
+  MAIN,
+  type Topic,
+  dayOf,
+  globalNumber,
+  topicHref,
+  topicOf,
+} from "@/lib/topics";
 import type { Author, GameState, PublicPuzzle, ResultResponse } from "@/lib/types";
 import { Countdown } from "./Countdown";
 import { GuessInput } from "./GuessInput";
@@ -76,38 +87,57 @@ function cacheResult(n: number, casual: boolean, result: ResultResponse) {
 }
 
 const dayFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+const startFormat = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" });
+
+/** Unlimited mode can be narrowed to one category's puzzles and/or one difficulty. */
+export interface UnlimitedFilter {
+  topic?: Topic | null;
+  difficulty?: Difficulty | null;
+}
 
 /**
  * Unlimited mode: the unfinished puzzle if there is one, else another from the
- * whole bank. When everything has been played the record is cleared and it
- * starts over, so it never runs out. null only if the bank is empty.
+ * bank (narrowed by the filter). When everything has been played the record is
+ * cleared and it starts over, so it never runs out. null only if nothing matches.
  */
-async function pickUnlimitedNumber(): Promise<number | null> {
-  const pool = await getPuzzleNumbers();
-  const today = puzzleNumberForDate(new Date());
-  const games = listGames("free").filter((g) => pool.includes(g.puzzleNumber));
+async function pickUnlimitedNumber(filter: UnlimitedFilter): Promise<number | null> {
+  const index = await getPuzzleIndex();
+  const pool = index
+    .filter((p) => !filter.topic || topicOf(p.number)?.slot === filter.topic.slot)
+    .filter((p) => !filter.difficulty || p.difficulty === filter.difficulty)
+    .map((p) => p.number);
+  const inPool = (n: number) => pool.includes(n);
+  const games = listGames("free").filter((g) => inPool(g.puzzleNumber));
   const unfinished = games.find((g) => g.status === "playing");
   if (unfinished) return unfinished.puzzleNumber;
   // Skip what was already played here, or as a daily or archive puzzle.
   const played = new Set(
     [...games, ...listGames("daily").filter((g) => g.status !== "playing")].map((g) => g.puzzleNumber),
   );
-  const fresh = pickUnlimited(pool, played, today);
+  const now = new Date();
+  const status = (n: number) => dailyStatus(n, now);
+  const fresh = pickUnlimited(pool, played, status);
   if (fresh !== null) return fresh;
   const last = games.reduce<GameState | null>((a, g) => (!a || (g.finishedAt ?? 0) > (a.finishedAt ?? 0) ? g : a), null);
-  deleteGames("free");
-  return pickUnlimited(pool, new Set(last ? [last.puzzleNumber] : []), today);
+  deleteGames("free", inPool);
+  return pickUnlimited(pool, new Set(last ? [last.puzzleNumber] : []), status);
 }
 
 export function Game({
   mode = "daily",
+  topic = MAIN,
+  filter,
   reviewNumber,
   archiveNumber,
 }: {
   mode?: "daily" | "unlimited" | "archive" | "review";
+  /** Daily and archive: which daily (the main one, or a category's). */
+  topic?: Topic;
+  /** Unlimited only: narrow what it draws from. */
+  filter?: UnlimitedFilter;
   /** Review mode only: the puzzle to play. */
   reviewNumber?: number;
-  /** Archive mode only: the past daily puzzle to play. */
+  /** Archive mode only: the day (No.) of the past daily puzzle to play. */
   archiveNumber?: number;
 }) {
   const unlimited = mode === "unlimited";
@@ -126,6 +156,8 @@ export function Game({
   const [shake, setShake] = useState(0);
   const [checking, setChecking] = useState(false);
   const [confirmSkip, setConfirmSkip] = useState(false);
+  const filterTopic = filter?.topic ?? null;
+  const filterDifficulty = filter?.difficulty ?? null;
   const topRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -180,11 +212,17 @@ export function Game({
           setLoad({ phase: "ready", puzzle: data.puzzle, authors, initialVisible: 1 });
           return;
         }
-        const today = puzzleNumberForDate(new Date());
-        const n = unlimited ? await pickUnlimitedNumber() : archive ? (archiveNumber ?? 0) : today;
+        let n: number | null;
+        if (unlimited) {
+          n = await pickUnlimitedNumber({ topic: filterTopic, difficulty: filterDifficulty });
+        } else {
+          const today = topicDay(topic);
+          const day = archive ? (archiveNumber ?? 0) : today;
+          // The archive only holds days that are over; today's puzzle is played on the daily's own page.
+          n = day < 1 || (archive && day >= today) ? null : globalNumber(topic, day);
+        }
         if (cancelled) return;
-        // The archive only holds days that are over; today's puzzle is played on the main page.
-        if (n === null || n < 1 || (archive && n >= today)) throw new Error("not found");
+        if (n === null) throw new Error("not found");
         const [puzzle, authors] = await Promise.all([getPuzzle(n), getAuthors()]);
         if (cancelled) return;
         const saved = getGame(n, slot) ?? newGame(n, Date.now());
@@ -208,7 +246,7 @@ export function Game({
     return () => {
       cancelled = true;
     };
-  }, [attempt, finish, unlimited, archive, archiveNumber, casual, slot, review, reviewNumber]);
+  }, [attempt, finish, unlimited, archive, archiveNumber, casual, slot, review, reviewNumber, topic, filterTopic, filterDifficulty]);
 
   // Bring the newest tweet into view after a wrong guess.
   const wrongCount = game && game.status === "playing" ? game.guesses.length : 0;
@@ -246,21 +284,35 @@ export function Game({
   }
 
   if (load.phase === "none" || !game) {
-    return (
-      archive ? (
-        <Notice title="Not in the archive" body="A puzzle joins the archive the day after it runs.">
-          <Link href="/archive" className="btn">
-            Archive
-          </Link>
-        </Notice>
-      ) : (
-        <Notice title="No puzzle today" body="This one is not ready yet. Come back tomorrow.">
-          <Countdown />
-          <Link href="/" className="btn">
-            Back home
-          </Link>
-        </Notice>
-      )
+    const notStarted = mode === "daily" && topic.slot !== 0 && topicDay(topic) < 1;
+    return archive ? (
+      <Notice title="Not in the archive" body="A puzzle joins the archive the day after it runs.">
+        <Link href={topicHref(topic, "archive")} className="btn">
+          Archive
+        </Link>
+      </Notice>
+    ) : unlimited ? (
+      <Notice title="Nothing to play here yet" body="No puzzles match this choice yet. Try another.">
+        <Link href="/unlimited" className="btn">
+          All puzzles
+        </Link>
+      </Notice>
+    ) : notStarted ? (
+      <Notice
+        title={`${topic.name} starts soon`}
+        body={`The first ${topic.name} puzzle goes live ${startFormat.format(dateForPuzzleNumber(1, topic.launchDate))}.`}
+      >
+        <Link href={`/unlimited?c=${topic.slug}`} className="btn">
+          Play {topic.name} puzzles now
+        </Link>
+      </Notice>
+    ) : (
+      <Notice title="No puzzle today" body="This one is not ready yet. Come back tomorrow.">
+        <Countdown />
+        <Link href="/" className="btn">
+          Back home
+        </Link>
+      </Notice>
     );
   }
 
@@ -269,6 +321,10 @@ export function Game({
   const visible = Math.min(tweetsVisible(game), puzzle.tweets.length);
   const unlocked = hintsUnlocked(game);
   const wrongIds = game.status === "won" ? game.guesses.slice(0, -1) : game.guesses;
+  /** The daily this puzzle belongs to (null for unlimited-only puzzles). */
+  const puzzleTopic = topicOf(puzzle.number);
+  const prefix = topic.slot !== 0 ? `${topic.name} · ` : "";
+  const difficulty = puzzle.difficulty ? ` · ${DIFFICULTY_LABEL[puzzle.difficulty]}` : "";
 
   async function onGuess(author: Author) {
     if (!game || checking || game.status !== "playing") return;
@@ -319,14 +375,16 @@ export function Game({
               <Link href="/review" className="link">Review</Link> · No. {puzzle.number} of {reviewData?.total}
             </>
           ) : unlimited ? (
-            "Unlimited"
+            `Unlimited${puzzleTopic && puzzleTopic.slot !== 0 ? ` · ${puzzleTopic.name}` : ""}${difficulty}`
           ) : archive ? (
             <>
-              <Link href="/archive" className="link">Archive</Link> · No. {puzzle.number} ·{" "}
-              {dayFormat.format(dateForPuzzleNumber(puzzle.number))}
+              {prefix}
+              <Link href={topicHref(topic, "archive")} className="link">Archive</Link> · No. {dayOf(puzzle.number)} ·{" "}
+              {dayFormat.format(dateForPuzzleNumber(dayOf(puzzle.number), topic.launchDate))}
+              {difficulty}
             </>
           ) : (
-            `No. ${puzzle.number}`
+            `${prefix}No. ${dayOf(puzzle.number)}${difficulty}`
           )}
         </span>
         <GuessPips game={game} />
@@ -339,6 +397,7 @@ export function Game({
             outcome={outcome}
             onNext={unlimited ? next : undefined}
             archive={archive}
+            topic={unlimited ? (filterTopic ?? MAIN) : topic}
             review={review && reviewData ? { next: reviewData.next } : undefined}
           />
           {review && reviewData && <ReviewRater data={reviewData} game={game} />}

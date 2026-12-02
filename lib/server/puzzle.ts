@@ -19,6 +19,7 @@ export function toPublicPuzzle(puzzle: Puzzle, author: Author): PublicPuzzle {
   const salt = puzzleSalt(puzzle.number);
   return {
     number: puzzle.number,
+    ...(puzzle.difficulty ? { difficulty: puzzle.difficulty } : {}),
     tweets: puzzle.tweets.map((t) => ({ text: redact(t.text), date: t.date })),
     hints: { category: author.category, descriptor: author.descriptor, initials: author.initials },
     salt,

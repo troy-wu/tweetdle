@@ -1,4 +1,5 @@
 import { MAX_GUESSES, STORAGE_KEY } from "../constants";
+import { BLOCK, type Topic } from "../topics";
 import type { GameState, HistoryEntry, PlayerStats } from "../types";
 
 const VERSION = 1;
@@ -54,6 +55,11 @@ export function addResult(history: HistoryEntry[], entry: HistoryEntry): History
 /** Union by puzzleNumber; the server entry wins on conflict. */
 export function mergeHistories(local: HistoryEntry[], server: HistoryEntry[]): HistoryEntry[] {
   return normalizeHistory([...server, ...local]);
+}
+
+/** One daily's results only (the main one or a category's), so streaks never mix. */
+export function historyFor(history: HistoryEntry[], topic: Topic): HistoryEntry[] {
+  return history.filter((e) => Math.floor(e.puzzleNumber / BLOCK) === topic.slot);
 }
 
 /**
@@ -202,10 +208,11 @@ export function listGames(slot: GameSlot = "daily"): GameState[] {
     .map(([, g]) => g);
 }
 
-export function deleteGames(slot: GameSlot): void {
+/** Deletes every game in a slot, or only those `which` accepts. */
+export function deleteGames(slot: GameSlot, which: (puzzleNumber: number) => boolean = () => true): void {
   const data = load();
-  for (const key of Object.keys(data.games)) {
-    if (key.startsWith(FREE_PREFIX) === (slot === "free")) delete data.games[key];
+  for (const [key, g] of Object.entries(data.games)) {
+    if (key.startsWith(FREE_PREFIX) === (slot === "free") && which(g.puzzleNumber)) delete data.games[key];
   }
   save(data);
 }

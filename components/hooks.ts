@@ -4,7 +4,8 @@
  * server render and hydration, then the real value, so markup never mismatches.
  */
 import { useMemo, useSyncExternalStore } from "react";
-import { computeStats, getGame, getHistory, puzzleNumberForDate } from "@/lib/game";
+import { computeStats, getGame, getHistory, historyFor, puzzleNumberForDate, topicTodayNumber } from "@/lib/game";
+import { MAIN, type Topic } from "@/lib/topics";
 import type { GameState, HistoryEntry, PlayerStats } from "@/lib/types";
 
 /* ---- clock ---- */
@@ -42,6 +43,12 @@ export function useToday(): number | null {
     () => todayValue,
     () => null,
   );
+}
+
+/** Today's global puzzle number in a topic's daily. null until mounted. */
+export function useTopicToday(topic: Topic): number | null {
+  const now = useNow();
+  return now === 0 ? null : topicTodayNumber(topic, new Date(now));
 }
 
 /* ---- localStorage ---- */
@@ -82,19 +89,19 @@ export function useHistory(): HistoryEntry[] {
   return useMemo(() => (v < 0 ? [] : getHistory()), [v]);
 }
 
-/** null until mounted. */
-export function usePlayerStats(): PlayerStats | null {
-  const today = useToday();
+/** One daily's stats (the main one unless a topic is given). null until mounted. */
+export function usePlayerStats(topic: Topic = MAIN): PlayerStats | null {
+  const today = useTopicToday(topic);
   const history = useHistory();
   return useMemo(
-    () => (today === null ? null : computeStats(history, today)),
-    [history, today],
+    () => (today === null ? null : computeStats(historyFor(history, topic), today)),
+    [history, today, topic],
   );
 }
 
-/** Saved state of today's game, if any. */
-export function useTodayGame(): GameState | null {
-  const today = useToday();
+/** Saved state of today's game in a daily, if any. */
+export function useTodayGame(topic: Topic = MAIN): GameState | null {
+  const today = useTopicToday(topic);
   const v = useStorageVersion();
   return useMemo(() => (today === null || v < 0 ? null : getGame(today)), [today, v]);
 }

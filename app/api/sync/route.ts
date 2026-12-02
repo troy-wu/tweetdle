@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MAX_GUESSES, SCORE_TABLE } from "@/lib/constants";
-import { maxValidPuzzleNumber } from "@/lib/server/clock";
+import { isDailyOpen } from "@/lib/server/clock";
 import { error, guard, json } from "@/lib/server/http";
 import { getRequestUser } from "@/lib/server/session";
 import { getStore } from "@/lib/server/store";
@@ -16,8 +16,8 @@ const entrySchema = z.object({
 });
 
 /** An entry is importable when it is in range and internally consistent. */
-function isConsistent(e: HistoryEntry, maxValid: number): boolean {
-  if (e.puzzleNumber > maxValid) return false;
+function isConsistent(e: HistoryEntry, nowMs: number): boolean {
+  if (!isDailyOpen(e.puzzleNumber, nowMs)) return false;
   return e.solved ? e.score === SCORE_TABLE[e.guessesUsed - 1] : e.guessesUsed === MAX_GUESSES && e.score === 0;
 }
 
@@ -40,11 +40,11 @@ export function POST(request: Request) {
     const parsed = bodySchema.safeParse(body);
     if (!parsed.success) return error("Body must be { history: HistoryEntry[] }.", 400);
 
-    const maxValid = maxValidPuzzleNumber();
+    const now = Date.now();
     const byPuzzle = new Map<number, HistoryEntry>();
     for (const raw of parsed.data.history) {
       const entry = entrySchema.safeParse(raw);
-      if (!entry.success || !isConsistent(entry.data, maxValid)) continue;
+      if (!entry.success || !isConsistent(entry.data, now)) continue;
       if (!byPuzzle.has(entry.data.puzzleNumber)) byPuzzle.set(entry.data.puzzleNumber, entry.data);
     }
 

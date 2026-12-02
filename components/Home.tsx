@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { TOPICS, topicHref } from "@/lib/topics";
 import { useModals } from "./AppShell";
 import { Countdown } from "./Countdown";
 import { usePlayerStats, useToday, useTodayGame } from "./hooks";
@@ -43,6 +44,17 @@ export function Home() {
           </button>
         </p>
       </div>
+
+      <nav aria-label="Categories" className="flex max-w-[22rem] flex-col items-center gap-2">
+        <h2 className="label">Daily categories</h2>
+        <p className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm">
+          {TOPICS.map((t) => (
+            <Link key={t.slug} href={topicHref(t)} className="link">
+              {t.name}
+            </Link>
+          ))}
+        </p>
+      </nav>
 
       <div className="flex min-h-[6rem] flex-col items-center gap-4">
         {streak > 0 && (

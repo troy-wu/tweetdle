@@ -214,3 +214,79 @@ test("no page throws or logs an error", async ({ page }) => {
   }
   expect(errors).toEqual([]);
 });
+
+/* ---------------- categories and difficulty ----------------
+ * In the tests every category starts on 2026-11-15, like the main daily.
+ * Sample Basketball: day 1 = Buzz Benchmark (easy), day 2 = Cash Cache (medium).
+ */
+
+test("the home page lists the daily categories and each opens its own daily", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-15T12:00:00"));
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Categories" });
+  for (const name of ["Tech & AI", "Basketball", "League of Legends", "Rappers"]) {
+    await expect(nav.getByRole("link", { name })).toBeVisible();
+  }
+  await nav.getByRole("link", { name: "Basketball" }).click();
+  await expect(page).toHaveURL(/\/basketball$/);
+  await expect(page.getByText("Basketball · No. 1 · Easy")).toBeVisible();
+});
+
+test("a category daily is scored and shared on its own, apart from the main streak", async ({ page, context, browserName }) => {
+  test.skip(browserName !== "chromium");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.addInitScript(() => Object.defineProperty(navigator, "share", { value: undefined }));
+  await page.clock.setFixedTime(new Date("2026-11-15T12:00:00"));
+  await page.goto("/basketball");
+  await guess(page, "Ada Mockwell");
+  await guess(page, "Buzz Benchmark");
+  await expect(page.getByText("2/5")).toBeVisible();
+  await page.getByRole("button", { name: /share/i }).click();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain("Tweetdle Basketball #1 2/5");
+  expect(text).toContain("/basketball");
+  expect(text).not.toContain("Buzz");
+  // The main daily is untouched.
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Play", exact: true })).toBeVisible();
+  await expect(page.getByText(/day streak/)).toHaveCount(0);
+});
+
+test("a category has its own archive", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-16T12:00:00"));
+  await page.goto("/basketball/archive");
+  await expect(page.getByRole("heading", { name: "Basketball archive" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /No\. 2.*Today/ })).toBeVisible();
+  await page.getByRole("link", { name: /No\. 1.*Easy/ }).click();
+  await expect(page).toHaveURL(/\/basketball\/archive\/1$/);
+  await guess(page, "Buzz Benchmark");
+  await expect(page.getByText("Solved on the first guess")).toBeVisible();
+  await page.goto("/basketball/archive");
+  await expect(page.getByRole("link", { name: /No\. 1.*Solved 1\/5/ })).toBeVisible();
+});
+
+test("a category that has not started says when it starts", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-14T12:00:00"));
+  await page.goto("/rappers");
+  await expect(page.getByText("Rappers starts soon")).toBeVisible();
+});
+
+test("an unknown category is a 404", async ({ page }) => {
+  const res = await page.goto("/not-a-category");
+  expect(res?.status()).toBe(404);
+});
+
+test("unlimited can be narrowed by difficulty and by category", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-15T12:00:00"));
+  await page.goto("/unlimited");
+  await page.getByRole("navigation", { name: "Difficulty" }).getByRole("link", { name: "Hard" }).click();
+  await expect(page).toHaveURL(/d=hard/);
+  // Hard puzzles: daily No. 3 (not run yet, so served last) and unlimited-only 100002.
+  await expect(page.getByText("Unlimited · Hard")).toBeVisible();
+  await page.goto("/unlimited?c=basketball");
+  // Day 1 is today's Basketball puzzle, so only day 2 can be served.
+  await expect(page.getByText("Unlimited · Basketball · Medium")).toBeVisible();
+  for (let i = 0; i < 5; i++) await skip(page);
+  await expect(page.getByText("Cash Cache")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Back to today's Basketball puzzle/ })).toBeVisible();
+});

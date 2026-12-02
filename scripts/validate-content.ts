@@ -11,7 +11,7 @@ import {
   MAX_TWEET_LENGTH, TWEETS_PER_PUZZLE, bracketProblem, containsTerm, fileExists, fold, giveawayTerms,
   readJson, todayIso, tweetLength, visibleText,
 } from "./content-shared";
-import { PRACTICE_BASE } from "../lib/constants";
+import { BLOCK, TOPICS, topicOf } from "../lib/topics";
 import { CATEGORIES } from "../lib/types";
 
 const errors: string[] = [];
@@ -101,7 +101,10 @@ function validatePuzzles(authors: Map<string, AuthorT>): PuzzleT[] | null {
   const authorUse = new Map<string, number>();
   const urlUse = new Map<string, string>();
   const statusIdUse = new Map<string, string>();
-  let practiceCount = 0;
+  /** Puzzles seen so far in each number block (0 = main daily, 1 = unlimited-only, 2+ = categories). */
+  const blockCount = new Map<number, number>();
+  const validSlots = new Set([0, 1, ...TOPICS.map((t) => t.slot)]);
+  const blockName = (slot: number) => (slot === 0 ? "the main daily" : slot === 1 ? "unlimited-only" : (TOPICS.find((t) => t.slot === slot)?.name ?? `block ${slot}`));
 
   raw.forEach((item, i) => {
     const num = typeof item === "object" && item && "number" in item ? String((item as { number: unknown }).number) : "?";
@@ -114,20 +117,28 @@ function validatePuzzles(authors: Map<string, AuthorT>): PuzzleT[] | null {
     const p = parsed.data;
     puzzles.push(p);
 
-    // Daily puzzles come first, numbered 1..N. Unlimited-mode puzzles follow, numbered PRACTICE_BASE+1...
-    if (p.number > PRACTICE_BASE) {
-      practiceCount += 1;
-      if (p.number !== PRACTICE_BASE + practiceCount) err(label, `expected number ${PRACTICE_BASE + practiceCount} (unlimited puzzles must be contiguous from ${PRACTICE_BASE + 1}, after the daily ones)`);
-    } else if (p.number !== i + 1) {
-      err(label, `expected number ${i + 1} at position ${i} (daily numbers must be contiguous from 1)`);
+    // Each block (see lib/topics.ts) is numbered contiguously from its base + 1, in file order.
+    const slot = Math.floor(p.number / BLOCK);
+    if (!validSlots.has(slot)) {
+      err(label, `number is in block ${slot}, which is not the main daily (1+), unlimited-only (${BLOCK + 1}+) or a category in lib/topics.ts`);
+    } else {
+      const count = (blockCount.get(slot) ?? 0) + 1;
+      blockCount.set(slot, count);
+      const expected = slot * BLOCK + count;
+      if (p.number !== expected) err(label, `expected number ${expected} (${blockName(slot)} puzzles must be contiguous from ${slot * BLOCK + 1}, in order)`);
     }
+    if (slot >= 2 && !p.difficulty) warn(label, "category puzzle has no difficulty");
+    void i;
 
     const author = authors.get(p.authorId);
     if (!author) err(label, `authorId "${p.authorId}" is not in authors.json`);
 
-    const prev = authorUse.get(p.authorId);
+    // The same person may appear once per daily (e.g. the main one and a category), never twice in one.
+    const prev = authorUse.get(`${slot}:${p.authorId}`);
     if (prev !== undefined) err(label, `author "${p.authorId}" was already used in puzzle #${prev}`);
-    else authorUse.set(p.authorId, p.number);
+    else authorUse.set(`${slot}:${p.authorId}`, p.number);
+    const elsewhere = [...authorUse.entries()].find(([k, n]) => k.endsWith(`:${p.authorId}`) && n !== p.number);
+    if (prev === undefined && elsewhere) warn(label, `author "${p.authorId}" also appears in puzzle #${elsewhere[1]}`);
 
     if (p.tweets.length !== TWEETS_PER_PUZZLE) err(label, `has ${p.tweets.length} tweets, expected exactly ${TWEETS_PER_PUZZLE}`);
 
@@ -184,7 +195,8 @@ function validatePuzzles(authors: Map<string, AuthorT>): PuzzleT[] | null {
   for (let i = 1; i < puzzles.length; i++) {
     const a = authors.get(puzzles[i - 1].authorId);
     const b = authors.get(puzzles[i].authorId);
-    if (a && b && a.category === b.category && puzzles[i].number <= PRACTICE_BASE) {
+    const sameDaily = topicOf(puzzles[i].number) !== null && topicOf(puzzles[i].number) === topicOf(puzzles[i - 1].number);
+    if (a && b && a.category === b.category && sameDaily && topicOf(puzzles[i].number)?.slot === 0) {
       warn(`puzzle #${puzzles[i].number}`, `same category (${b.category}) as the previous day`);
     }
   }

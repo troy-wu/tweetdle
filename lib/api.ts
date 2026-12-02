@@ -11,6 +11,7 @@ import type {
   ResultPayload,
   ResultResponse,
   SyncResponse,
+  PuzzleIndexEntry,
 } from "@/lib/types";
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -33,9 +34,9 @@ const json = (body: unknown): RequestInit => ({
 });
 
 export const getPuzzle = (n: number) => request<PublicPuzzle>(`/api/puzzle/${n}`);
-/** Every puzzle number in the bank (daily and unlimited-only). */
-export const getPuzzleNumbers = () =>
-  request<{ numbers: number[] }>(`/api/practice`).then((r) => r.numbers);
+/** Every puzzle in the bank (number and difficulty, no answers). */
+export const getPuzzleIndex = () =>
+  request<{ puzzles: PuzzleIndexEntry[] }>(`/api/practice`).then((r) => r.puzzles);
 export const getAuthors = () => request<Author[]>(`/api/authors`);
 export const submitResult = (payload: ResultPayload) =>
   request<ResultResponse>(`/api/result`, json(payload));

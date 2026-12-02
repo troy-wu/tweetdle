@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MAX_GUESSES, isPracticeNumber } from "@/lib/constants";
-import { maxValidPuzzleNumber } from "@/lib/server/clock";
+import { isDailyOpen } from "@/lib/server/clock";
 import { clientIp, error, guard, json } from "@/lib/server/http";
 import { bucketToOutcome, hashDeviceId } from "@/lib/server/puzzle";
 import { rateLimit } from "@/lib/server/rateLimit";
@@ -43,7 +43,7 @@ export function POST(request: Request) {
 
     // Unlimited and archive games: checked and revealed, never recorded.
     const casual = parsed.data.casual === true || isPracticeNumber(puzzleNumber);
-    if (!casual && puzzleNumber > maxValidPuzzleNumber()) return error("That puzzle is not available yet.", 400);
+    if (!casual && !isDailyOpen(puzzleNumber)) return error("That puzzle is not available yet.", 400);
 
     const store = getStore();
     const [puzzle, authors] = await Promise.all([store.getPuzzle(puzzleNumber), store.getAuthors()]);

@@ -241,3 +241,18 @@ describe("without localStorage (Node / SSR)", () => {
     expect(getDeviceId()).toBe(id);
   });
 });
+
+describe("historyFor", () => {
+  it("keeps each daily's streak separate", async () => {
+    const { historyFor, computeStats } = await import("./storage");
+    const { MAIN, topicBySlug } = await import("../topics");
+    const win = (n: number) => ({ puzzleNumber: n, guessesUsed: 1, solved: true, score: 100 });
+    const history = [win(1), win(2), win(3), win(300001), win(300002), { puzzleNumber: 100003, guessesUsed: 5, solved: false, score: 0 }];
+    const main = computeStats(historyFor(history, MAIN), 3);
+    expect(main.played).toBe(3);
+    expect(main.currentStreak).toBe(3);
+    const ball = computeStats(historyFor(history, topicBySlug("basketball")!), 300002);
+    expect(ball.played).toBe(2);
+    expect(ball.currentStreak).toBe(2);
+  });
+});

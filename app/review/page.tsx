@@ -2,6 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { reviewEnabled, reviewList } from "@/lib/server/review";
+import { dayOf, isPracticeNumber, topicOf } from "@/lib/topics";
+
+/** Which daily a puzzle runs in, for the list. */
+function where(n: number): string {
+  if (isPracticeNumber(n)) return "Unlimited only";
+  const topic = topicOf(n);
+  return topic && topic.slot !== 0 ? `${topic.name} No. ${dayOf(n)}` : `Daily No. ${n}`;
+}
 
 export const metadata: Metadata = { title: "Review", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -52,8 +60,11 @@ export default function ReviewPage() {
         {items.map((i) => (
           <li key={i.number}>
             <Link href={`/review/${i.number}`} className="flex items-center gap-3 py-2.5 hover:bg-line/30">
-              <span className="w-10 font-display font-bold tabular-nums">{i.number}</span>
-              <span className="flex-1 text-sm text-muted">{i.category}</span>
+              <span className="w-40 shrink-0 font-display font-bold tabular-nums">{where(i.number)}</span>
+              <span className="flex-1 text-sm text-muted">
+                {i.category}
+                {i.difficulty ? ` · ${i.difficulty}` : ""}
+              </span>
               {i.rating ? (
                 <span className="text-sm">
                   <span className="text-muted">

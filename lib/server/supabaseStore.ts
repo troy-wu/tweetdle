@@ -4,7 +4,8 @@
  * tables and functions this talks to.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Author, DailyStats, HistoryEntry, Puzzle } from "@/lib/types";
+import { isDifficulty } from "@/lib/topics";
+import type { Author, DailyStats, HistoryEntry, Puzzle, PuzzleIndexEntry } from "@/lib/types";
 import type { LeaderboardEntry, Store } from "./store";
 
 const CONTENT_TTL_MS = 5 * 60_000;
@@ -31,9 +32,16 @@ function check<T>(label: string, res: { data: T; error: { message: string } | nu
   return res.data;
 }
 
+/**
+ * Until migration 0002 has run, puzzles has no difficulty column. Reads then
+ * fall back to the old columns, so deploying first never breaks the game.
+ */
+const missingDifficulty = (res: { error: { message: string } | null }) =>
+  res.error !== null && /difficulty/i.test(res.error.message);
+
 export function createSupabaseStore(db: SupabaseClient): Store {
   let authorsCache: { at: number; value: Author[] } | null = null;
-  let practiceCache: { at: number; value: number[] } | null = null;
+  let indexCache: { at: number; value: PuzzleIndexEntry[] } | null = null;
   const puzzleCache = new Map<number, { at: number; value: Puzzle }>();
 
   return {
@@ -53,25 +61,34 @@ export function createSupabaseStore(db: SupabaseClient): Store {
     async getPuzzle(n) {
       const hit = puzzleCache.get(n);
       if (hit && Date.now() - hit.at < CONTENT_TTL_MS) return hit.value;
-      const row = check(
-        "puzzle",
-        await db.from("puzzles").select("number,author_id,tweets").eq("number", n).maybeSingle(),
-      ) as { number: number; author_id: string; tweets: Puzzle["tweets"] } | null;
+      let res: { data: unknown; error: { message: string } | null } = await db
+        .from("puzzles")
+        .select("number,author_id,difficulty,tweets")
+        .eq("number", n)
+        .maybeSingle();
+      if (missingDifficulty(res)) res = await db.from("puzzles").select("number,author_id,tweets").eq("number", n).maybeSingle();
+      const row = check("puzzle", res) as { number: number; author_id: string; difficulty: string | null; tweets: Puzzle["tweets"] } | null;
       if (!row) return null;
       const value: Puzzle = { number: row.number, authorId: row.author_id, tweets: row.tweets };
+      if (isDifficulty(row.difficulty)) value.difficulty = row.difficulty;
       if (puzzleCache.size > 200) puzzleCache.clear();
       puzzleCache.set(n, { at: Date.now(), value });
       return value;
     },
 
-    async getPuzzleNumbers() {
-      if (practiceCache && Date.now() - practiceCache.at < CONTENT_TTL_MS) return practiceCache.value;
-      const rows = check(
-        "puzzle numbers",
-        await db.from("puzzles").select("number").order("number").limit(10000),
-      ) as { number: number }[] | null;
-      const value = (rows ?? []).map((r) => r.number);
-      practiceCache = { at: Date.now(), value };
+    async getPuzzleIndex() {
+      if (indexCache && Date.now() - indexCache.at < CONTENT_TTL_MS) return indexCache.value;
+      let res: { data: unknown; error: { message: string } | null } = await db
+        .from("puzzles")
+        .select("number,difficulty")
+        .order("number")
+        .limit(10000);
+      if (missingDifficulty(res)) res = await db.from("puzzles").select("number").order("number").limit(10000);
+      const rows = check("puzzle index", res) as { number: number; difficulty: string | null }[] | null;
+      const value = (rows ?? []).map((r): PuzzleIndexEntry =>
+        isDifficulty(r.difficulty) ? { number: r.number, difficulty: r.difficulty } : { number: r.number },
+      );
+      indexCache = { at: Date.now(), value };
       return value;
     },
 

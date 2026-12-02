@@ -17,7 +17,10 @@ leaderboard. Allow about 15 minutes.
 
 1. Open **SQL Editor -> New query**.
 2. Paste the whole of `supabase/migrations/0001_init.sql` and press **Run**.
-3. It should finish with no errors. It is safe to run again.
+3. Do the same with `supabase/migrations/0002_categories_difficulty.sql` (puzzle difficulty, and an
+   all-time leaderboard that counts only the main daily). Run it before seeding content that has a
+   `difficulty`.
+4. Each should finish with no errors. Both are safe to run again.
 
 With the Supabase CLI instead: `supabase link --project-ref <ref>` then `supabase db push`.
 
@@ -61,6 +64,7 @@ Put these in `.env.local` for local work and in **Vercel -> Project -> Settings 
 |---|---|
 | `NEXT_PUBLIC_SITE_URL` | Your site URL, e.g. `https://tweetdle.example` |
 | `NEXT_PUBLIC_LAUNCH_DATE` | Date of puzzle #1, `YYYY-MM-DD` |
+| `NEXT_PUBLIC_TOPICS_LAUNCH_DATE` | Day 1 of every category daily (Tech & AI, Basketball ...), `YYYY-MM-DD`. Defaults to 2026-12-01 |
 | `NEXT_PUBLIC_SUPABASE_URL` | Step 1 |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Step 1 |
 | `SUPABASE_SERVICE_ROLE_KEY` | Step 1. Server only |

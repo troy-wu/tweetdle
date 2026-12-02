@@ -1,4 +1,4 @@
-import { maxValidPuzzleNumber, parsePuzzleNumber } from "@/lib/server/clock";
+import { isDailyOpen, parsePuzzleNumber } from "@/lib/server/clock";
 import { CACHE, error, guard, json } from "@/lib/server/http";
 import { getRequestUser } from "@/lib/server/session";
 import { getStore } from "@/lib/server/store";
@@ -14,7 +14,7 @@ export function GET(request: Request) {
     if (!kind || !KINDS.includes(kind)) return error("kind must be today, alltime or streak.", 400);
     const n = parsePuzzleNumber(url.searchParams.get("n"));
     if (n === null) return error("n must be a whole number of 1 or more.", 400);
-    if (n > maxValidPuzzleNumber()) return error("That puzzle is not available yet.", 400);
+    if (!isDailyOpen(n)) return error("That puzzle is not available yet.", 400);
 
     const [entries, user] = await Promise.all([getStore().getLeaderboard(kind, n), getRequestUser()]);
 
